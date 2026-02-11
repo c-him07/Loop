@@ -91,6 +91,16 @@ extension WindowFrameResolver {
         if direction.frameMultiplyValues != nil {
             result = applyFrameMultiplyValues(for: action, to: bounds)
 
+            if let preservedFrame = SizePreservationResolver.resolvedFrame(
+                originalZoneFrame: result,
+                direction: direction,
+                window: window,
+                bounds: bounds,
+                overrideActive: resizeContext.isSizePreservationOverridden
+            ) {
+                result = preservedFrame
+            }
+
         } else if direction.willAdjustSize {
             // Can't grow or shrink a window that is not resizable
             if let window, !window.isResizable {
@@ -153,10 +163,42 @@ extension WindowFrameResolver {
             result = calculateCustomFrame(for: action, window: window, bounds: bounds)
 
         } else if direction == .center {
-            result = calculateCenterFrame(window: window, bounds: bounds)
+            if let preservedSize = SizePreservationResolver.resolvedCenterFrame(
+                window: window,
+                bounds: bounds,
+                overrideActive: resizeContext.isSizePreservationOverridden
+            ) {
+                result = CGRect(
+                    origin: CGPoint(
+                        x: bounds.midX - preservedSize.width / 2,
+                        y: bounds.midY - preservedSize.height / 2
+                    ),
+                    size: preservedSize
+                )
+            } else {
+                result = calculateCenterFrame(window: window, bounds: bounds)
+            }
 
         } else if direction == .macOSCenter {
-            result = calculateMacOSCenterFrame(window: window, bounds: bounds)
+            if let preservedSize = SizePreservationResolver.resolvedCenterFrame(
+                window: window,
+                bounds: bounds,
+                overrideActive: resizeContext.isSizePreservationOverridden
+            ) {
+                let yOffset = getMacOSCenterYOffset(
+                    windowHeight: preservedSize.height,
+                    screenHeight: bounds.height
+                )
+                result = CGRect(
+                    origin: CGPoint(
+                        x: bounds.midX - preservedSize.width / 2,
+                        y: (bounds.midY - preservedSize.height / 2) + yOffset
+                    ),
+                    size: preservedSize
+                )
+            } else {
+                result = calculateMacOSCenterFrame(window: window, bounds: bounds)
+            }
 
         } else if direction == .undo, let window {
             result = getLastActionFrame(window: window, bounds: bounds)

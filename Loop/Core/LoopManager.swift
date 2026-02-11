@@ -233,6 +233,14 @@ extension LoopManager {
         var newAction: WindowAction = newAction
         var newParentAction: WindowAction? = nil
 
+        if Defaults[.preserveWindowSize] {
+            if let flag = Defaults[.preserveWindowSizeOverrideModifier].eventFlag {
+                resizeContext.isSizePreservationOverridden = keybindTrigger.effectiveEventFlags.contains(flag)
+            } else {
+                resizeContext.isSizePreservationOverridden = false
+            }
+        }
+
         triggerKeyTimeoutTimer.cancel()
         triggerKeyTimeoutTimer.start()
 

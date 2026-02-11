@@ -32,11 +32,13 @@ struct BehaviorConfigurationView: View {
     @Default(.shiftFocusWhenStashed) var shiftFocusWhenStashed
 
     @State private var isPaddingConfigurationViewPresented = false
+    @State private var isPreserveSizeConfigurationViewPresented = false
 
     var body: some View {
         Group {
             generalSection
             windowSection
+            preserveSizeSection
             cursorSection
             windowSnappingSection
             stageManagerSection
@@ -85,7 +87,24 @@ struct BehaviorConfigurationView: View {
                     PaddingConfigurationView(isPresented: $isPaddingConfigurationViewPresented)
                         .frame(width: 400)
                 }
+                .luminareSheetClosesOnDefocus()
             }
+        }
+    }
+
+    private var preserveSizeSection: some View {
+        LuminareSection(String(localized: "Size Preservation", comment: "Section header shown in settings")) {
+            LuminareButton("Size Preservation", "Configure…") {
+                isPreserveSizeConfigurationViewPresented = true
+            }
+            .luminareModalWithPredefinedSheetStyle(
+                isPresented: $isPreserveSizeConfigurationViewPresented,
+                isCompact: false
+            ) {
+                PreserveSizeConfigurationView(isPresented: $isPreserveSizeConfigurationViewPresented)
+                    .frame(width: 400)
+            }
+            .luminareSheetClosesOnDefocus()
         }
     }
 

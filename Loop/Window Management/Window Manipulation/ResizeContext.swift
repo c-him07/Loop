@@ -29,6 +29,10 @@ final class ResizeContext {
     /// Used for larger/smaller actions where the sides to adjust need to persist across frame calculations
     var sidesToAdjust: Edge.Set?
 
+    /// Whether the size preservation override modifier is currently held.
+    /// When true, size preservation is bypassed and normal zone-fill behavior is used.
+    var isSizePreservationOverridden: Bool = false
+
     /// Used to open radial menu at the correct position.
     private(set) var initialMousePosition: CGPoint = .zero
 

@@ -60,6 +60,13 @@ extension Defaults.Keys {
     static let shiftFocusWhenStashed = Key<Bool>("shiftFocusWhenStashed", default: true, iCloud: true)
     static let cycleModeRestartEnabled = Key<Bool>("cycleModeRestartEnabled", default: false, iCloud: true)
 
+    // Size Preservation
+    static let preserveWindowSize = Key<Bool>("preserveWindowSize", default: false, iCloud: true)
+    static let preserveWindowSizeOverrideModifier = Key<PreserveSizeOverrideModifier>(
+        "preserveWindowSizeOverrideModifier", default: .option, iCloud: true
+    )
+    static let preserveWindowSizeApps = Key<[PreserveSizeAppConfig]>("preserveWindowSizeApps", default: [], iCloud: true)
+
     // Keybinds
     static let triggerKey = Key<Set<CGKeyCode>>("trigger", default: [.kVK_Function], iCloud: true)
     static let sideDependentTriggerKey = Key<Bool>("sideDependentTriggerKey", default: true, iCloud: true)
