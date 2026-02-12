@@ -45,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LoopManager.shared.start()
         WindowDragManager.shared.addObservers()
         StashManager.shared.start()
+        DefaultWindowSizeManager.shared.start()
 
         Task {
             // Wait to let the app settle and to prevent overwhelming the user
@@ -135,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_: Notification) {
         StashManager.shared.onApplicationWillTerminate()
+        DefaultWindowSizeManager.shared.stop()
     }
 
     func application(_: NSApplication, open urls: [URL]) {

@@ -13,6 +13,8 @@ struct LoopApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @ObservedObject private var updater = Updater.shared
     @Default(.hideMenuBarIcon) var hideMenuBarIcon
+    @Default(.defaultWindowSizeEnabled) var defaultWindowSizeEnabled
+    @Default(.defaultWindowSizeShowMenuBarCapture) var showMenuBarCapture
 
     var body: some Scene {
         MenuBarExtra(Bundle.main.appName, image: "menubarIcon", isInserted: Binding.constant(!hideMenuBarIcon)) {
@@ -48,6 +50,12 @@ struct LoopApp: App {
                         "Check for Updates…",
                         comment: "Button to check for updates in menubar dropdown menu"
                     )
+                }
+            }
+
+            if defaultWindowSizeEnabled, showMenuBarCapture {
+                Button("Capture Window") {
+                    DefaultWindowSizeManager.shared.captureAndSaveFrontmostWindow()
                 }
             }
 

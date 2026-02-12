@@ -64,6 +64,12 @@ extension Defaults.Keys {
     static let smartFitEnabled = Key<Bool>("smartFitEnabled", default: false, iCloud: true)
     static let smartFitMinimumPercentage = Key<CGFloat>("smartFitMinimumPercentage", default: 20, iCloud: true)
 
+    // Default Window Size
+    static let defaultWindowSizeEnabled = Key<Bool>("defaultWindowSizeEnabled", default: false, iCloud: true)
+    static let defaultWindowSizeConfigs = Key<[DefaultWindowSizeConfig]>("defaultWindowSizeConfigs", default: [], iCloud: true)
+    static let defaultWindowSizeShowMenuBarCapture = Key<Bool>("defaultWindowSizeShowMenuBarCapture", default: false, iCloud: true)
+    static let defaultWindowSizeGlobalShortcut = Key<Set<CGKeyCode>>("defaultWindowSizeGlobalShortcut", default: [], iCloud: true)
+
     // Size Preservation
     static let preserveWindowSize = Key<Bool>("preserveWindowSize", default: false, iCloud: true)
     static let preserveWindowSizeOverrideModifier = Key<PreserveSizeOverrideModifier>(
