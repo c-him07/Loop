@@ -60,6 +60,10 @@ extension Defaults.Keys {
     static let shiftFocusWhenStashed = Key<Bool>("shiftFocusWhenStashed", default: true, iCloud: true)
     static let cycleModeRestartEnabled = Key<Bool>("cycleModeRestartEnabled", default: false, iCloud: true)
 
+    // Smart Fit
+    static let smartFitEnabled = Key<Bool>("smartFitEnabled", default: false, iCloud: true)
+    static let smartFitMinimumPercentage = Key<CGFloat>("smartFitMinimumPercentage", default: 20, iCloud: true)
+
     // Size Preservation
     static let preserveWindowSize = Key<Bool>("preserveWindowSize", default: false, iCloud: true)
     static let preserveWindowSizeOverrideModifier = Key<PreserveSizeOverrideModifier>(

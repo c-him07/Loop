@@ -97,6 +97,13 @@ enum WindowEngine {
             }
         }
 
+        SmartFitResolver.adjustNeighborIfNeeded(
+            for: window,
+            direction: context.action.direction,
+            targetFrame: targetFrame,
+            bounds: context.bounds
+        )
+
         if let screen = context.screen {
             StashManager.shared.onWindowResized(
                 action: context.action,

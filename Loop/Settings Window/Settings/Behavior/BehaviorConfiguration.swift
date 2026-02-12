@@ -33,12 +33,14 @@ struct BehaviorConfigurationView: View {
 
     @State private var isPaddingConfigurationViewPresented = false
     @State private var isPreserveSizeConfigurationViewPresented = false
+    @State private var isSmartFitConfigurationViewPresented = false
 
     var body: some View {
         Group {
             generalSection
             windowSection
             preserveSizeSection
+            smartFitSection
             cursorSection
             windowSnappingSection
             stageManagerSection
@@ -102,6 +104,22 @@ struct BehaviorConfigurationView: View {
                 isCompact: false
             ) {
                 PreserveSizeConfigurationView(isPresented: $isPreserveSizeConfigurationViewPresented)
+                    .frame(width: 400)
+            }
+            .luminareSheetClosesOnDefocus()
+        }
+    }
+
+    private var smartFitSection: some View {
+        LuminareSection(String(localized: "Smart Fit", comment: "Section header shown in settings")) {
+            LuminareButton("Smart Fit", "Configure…") {
+                isSmartFitConfigurationViewPresented = true
+            }
+            .luminareModalWithPredefinedSheetStyle(
+                isPresented: $isSmartFitConfigurationViewPresented,
+                isCompact: false
+            ) {
+                SmartFitConfigurationView(isPresented: $isSmartFitConfigurationViewPresented)
                     .frame(width: 400)
             }
             .luminareSheetClosesOnDefocus()
