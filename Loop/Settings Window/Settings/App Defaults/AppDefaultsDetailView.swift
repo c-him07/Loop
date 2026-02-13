@@ -66,6 +66,15 @@ struct AppDefaultsDetailView: View {
     private func appHeader(index: Int) -> some View {
         LuminareSection(configs[index].appName) {
             LuminareToggle("Enabled", isOn: $configs[index].isEnabled)
+
+            LuminarePicker(
+                elements: DefaultWindowSizeTriggerMode.allCases,
+                selection: $configs[index].triggerMode,
+                columns: 2
+            ) { mode in
+                Text(mode.displayName)
+                    .font(.caption)
+            }
         }
     }
 

@@ -16,14 +16,12 @@ struct AppDefaultsConfigurationView: View {
     @Default(.defaultWindowSizeConfigs) private var configs
     @Default(.defaultWindowSizeShowMenuBarCapture) private var showMenuBarCapture
     @Default(.defaultWindowSizeGlobalShortcut) private var globalShortcut
-    @Default(.preserveWindowSize) private var preserveWindowSize
-    @Default(.preserveWindowSizeOverrideModifier) private var overrideModifier
-
     @State private var selectedApps = Set<DefaultWindowSizeConfig>()
     @State private var editingConfig: DefaultWindowSizeConfig?
     @State private var isDetailPresented = false
     @State private var showDuplicateAlert = false
     @State private var showLimitAlert = false
+    @State private var isPreserveSizeConfigPresented = false
 
     var body: some View {
         Group {
@@ -32,11 +30,10 @@ struct AppDefaultsConfigurationView: View {
                 preserveSizeSection
                 appListSection
                 appCountFooter
-                globalShortcutSection
-                menuBarSection
+                optionsSection
             }
         }
-        .animation(luminareAnimation, value: [isEnabled, preserveWindowSize])
+        .animation(luminareAnimation, value: isEnabled)
     }
 
     // MARK: - Sections
@@ -49,18 +46,17 @@ struct AppDefaultsConfigurationView: View {
 
     private var preserveSizeSection: some View {
         LuminareSection(String(localized: "Size Preservation", comment: "Section header shown in settings")) {
-            LuminareToggle("Preserve size on throw", isOn: $preserveWindowSize)
-
-            if preserveWindowSize {
-                LuminarePicker(
-                    elements: PreserveSizeOverrideModifier.allCases,
-                    selection: $overrideModifier,
-                    columns: 5
-                ) { modifier in
-                    Text(modifier.displayName)
-                        .font(.caption)
-                }
+            LuminareButton("Size Preservation", "Configure…") {
+                isPreserveSizeConfigPresented = true
             }
+            .luminareModalWithPredefinedSheetStyle(
+                isPresented: $isPreserveSizeConfigPresented,
+                isCompact: false
+            ) {
+                PreserveSizeConfigureView(isPresented: $isPreserveSizeConfigPresented)
+                    .frame(width: 400)
+            }
+            .luminareSheetClosesOnDefocus()
         }
     }
 
@@ -140,19 +136,15 @@ struct AppDefaultsConfigurationView: View {
         }
     }
 
-    private var globalShortcutSection: some View {
-        LuminareSection(String(localized: "Global Shortcut", comment: "Section header shown in settings")) {
+    private var optionsSection: some View {
+        LuminareSection(String(localized: "Options", comment: "Section header shown in settings")) {
             HStack {
                 Text("Apply defaults to frontmost app")
                 Spacer()
                 DefaultSizeKeycorder(keybind: $globalShortcut)
             }
             .padding(.horizontal, 8)
-        }
-    }
 
-    private var menuBarSection: some View {
-        LuminareSection(String(localized: "Menu Bar", comment: "Section header shown in settings")) {
             LuminareToggle("Show \"Capture Window\" in menu bar", isOn: $showMenuBarCapture)
         }
     }
@@ -273,33 +265,17 @@ struct AppDefaultsListRow: View {
 
             Spacer()
 
-            // Trigger mode picker
-            Picker("", selection: $config.triggerMode) {
-                ForEach(DefaultWindowSizeTriggerMode.allCases) { mode in
-                    Text(mode.displayName).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .frame(width: 120)
-
-            Toggle("", isOn: $config.isEnabled)
-                .toggleStyle(.switch)
-                .labelsHidden()
-
             Button {
                 onEdit(config)
             } label: {
-                Image(systemName: "pencil")
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(.secondary)
                     .padding(4)
                     .contentShape(.rect)
             }
-            .luminareContentSize(
-                aspectRatio: 1.0,
-                contentMode: .fit,
-                hasFixedHeight: true
-            )
-            .luminareRoundingBehavior(top: true, bottom: true)
+            .buttonStyle(.plain)
         }
+        .opacity(config.isEnabled ? 1 : 0.5)
         .padding(.horizontal, 12)
         .task(id: config.bundleIdentifier) {
             await loadIcon()
@@ -311,5 +287,45 @@ struct AppDefaultsListRow: View {
             return
         }
         appIcon = NSWorkspace.shared.icon(forFile: appURL.path)
+    }
+}
+
+// MARK: - Size Preservation Configure Modal
+
+struct PreserveSizeConfigureView: View {
+    @Environment(\.luminareAnimation) private var luminareAnimation
+
+    @Default(.preserveWindowSize) var preserveWindowSize
+    @Default(.preserveWindowSizeOverrideModifier) var overrideModifier
+
+    @Binding var isPresented: Bool
+
+    var body: some View {
+        VStack(spacing: 12) {
+            LuminareSection("Size Preservation") {
+                LuminareToggle("Preserve size on throw", isOn: $preserveWindowSize)
+            }
+
+            if preserveWindowSize {
+                LuminareSection("Override Modifier") {
+                    LuminarePicker(
+                        elements: PreserveSizeOverrideModifier.allCases,
+                        selection: $overrideModifier,
+                        columns: 5
+                    ) { modifier in
+                        Text(modifier.displayName)
+                            .font(.caption)
+                    }
+                }
+            }
+
+            Button {
+                isPresented = false
+            } label: {
+                Text("Close", comment: "Label for a button that closes a modal window")
+            }
+        }
+        .animation(luminareAnimation, value: preserveWindowSize)
+        .padding()
     }
 }
