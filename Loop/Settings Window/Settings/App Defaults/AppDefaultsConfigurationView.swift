@@ -28,6 +28,7 @@ struct AppDefaultsConfigurationView: View {
             enableSection
             if isEnabled {
                 appListSection
+                appCountFooter
                 globalShortcutSection
                 menuBarSection
             }
@@ -133,6 +134,16 @@ struct AppDefaultsConfigurationView: View {
     private var menuBarSection: some View {
         LuminareSection(String(localized: "Menu Bar", comment: "Section header shown in settings")) {
             LuminareToggle("Show \"Capture Window\" in menu bar", isOn: $showMenuBarCapture)
+        }
+    }
+
+    private var appCountFooter: some View {
+        HStack {
+            Spacer()
+            Text("\(configs.count) / 25")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Spacer()
         }
     }
 
