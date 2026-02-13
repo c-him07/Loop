@@ -270,7 +270,7 @@ struct AppDefaultsListRow: View {
             .luminareRoundingBehavior(top: true, bottom: true)
         }
         .padding(.horizontal, 12)
-        .task {
+        .task(id: config.bundleIdentifier) {
             await loadIcon()
         }
     }

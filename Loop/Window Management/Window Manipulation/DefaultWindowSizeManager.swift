@@ -135,7 +135,7 @@ final class DefaultWindowSizeManager {
                     Task { @MainActor in
                         self.handleShortcutTriggered(bundleID: bundleID)
                     }
-                    return .forward
+                    return .ignore
                 }
 
                 // Check global shortcut
@@ -144,7 +144,7 @@ final class DefaultWindowSizeManager {
                     Task { @MainActor in
                         self.handleGlobalShortcutTriggered()
                     }
-                    return .forward
+                    return .ignore
                 }
             }
 
@@ -186,10 +186,6 @@ final class DefaultWindowSizeManager {
 
         let pid = app.processIdentifier
 
-        if config.shortcutFocusBehavior == .bringToFront {
-            app.activate()
-        }
-
         guard let window = try? Window(pid: pid) else {
             return // No window, do nothing
         }
@@ -200,6 +196,10 @@ final class DefaultWindowSizeManager {
         // Shortcut mode: always apply immediately (no check-then-fix)
         log.info("Shortcut triggered: applying default size to \(config.appName)")
         window.setFrame(targetFrame)
+
+        if config.shortcutFocusBehavior == .bringToFront {
+            window.focus()
+        }
     }
 
     private func handleGlobalShortcutTriggered() {
@@ -432,21 +432,23 @@ final class DefaultWindowSizeManager {
 
     @discardableResult
     func captureAndSaveFrontmostWindow() -> Bool {
-        guard let frontApp = NSWorkspace.shared.frontmostApplication,
-              let bundleID = frontApp.bundleIdentifier,
-              bundleID != Bundle.main.bundleIdentifier else {
+        // Find the frontmost app that isn't Loop itself.
+        // When called from settings, Loop is frontmost, so we need the app behind it.
+        let targetApp = resolveTargetApp()
+
+        guard let targetApp, let bundleID = targetApp.bundleIdentifier else {
             log.warn("Cannot capture: no valid frontmost app")
             return false
         }
 
-        let pid = frontApp.processIdentifier
+        let pid = targetApp.processIdentifier
         guard let window = try? Window(pid: pid) else {
-            log.warn("Cannot capture: no window found for \(frontApp.localizedName ?? "unknown")")
+            log.warn("Cannot capture: no window found for \(targetApp.localizedName ?? "unknown")")
             return false
         }
 
         let frame = window.frame
-        let appName = frontApp.localizedName ?? bundleID
+        let appName = targetApp.localizedName ?? bundleID
 
         let screen = screenContaining(frame: frame) ?? NSScreen.main ?? NSScreen.screens[0]
         let screenFrame = screen.cgSafeScreenFrame
@@ -488,11 +490,32 @@ final class DefaultWindowSizeManager {
     }
 
     func frontmostAppHasConfig() -> (hasConfig: Bool, appName: String?) {
-        guard let frontApp = NSWorkspace.shared.frontmostApplication,
-              let bundleID = frontApp.bundleIdentifier else {
+        let targetApp = resolveTargetApp()
+        guard let targetApp, let bundleID = targetApp.bundleIdentifier else {
             return (false, nil)
         }
         let hasConfig = Defaults[.defaultWindowSizeConfigs].contains(where: { $0.bundleIdentifier == bundleID })
-        return (hasConfig, frontApp.localizedName)
+        return (hasConfig, targetApp.localizedName)
+    }
+
+    /// Returns the frontmost app, skipping Loop itself if its settings window is in front.
+    private func resolveTargetApp() -> NSRunningApplication? {
+        let frontApp = NSWorkspace.shared.frontmostApplication
+        if let frontApp, frontApp.bundleIdentifier != Bundle.main.bundleIdentifier {
+            return frontApp
+        }
+        let loopPID = ProcessInfo.processInfo.processIdentifier
+        if let windowList = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] {
+            for windowInfo in windowList {
+                guard let ownerPID = windowInfo[kCGWindowOwnerPID as String] as? pid_t,
+                      ownerPID != loopPID,
+                      let layer = windowInfo[kCGWindowLayer as String] as? Int,
+                      layer == 0 else {
+                    continue
+                }
+                return NSWorkspace.shared.runningApplications.first { $0.processIdentifier == ownerPID }
+            }
+        }
+        return nil
     }
 }

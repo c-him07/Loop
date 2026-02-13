@@ -9,7 +9,7 @@ import Carbon.HIToolbox
 import Defaults
 import SwiftUI
 
-struct DefaultWindowSizeConfig: Codable, Defaults.Serializable, Equatable, Identifiable, Hashable {
+struct DefaultWindowSizeConfig: Codable, Defaults.Serializable, Identifiable, Hashable {
     var id: String { bundleIdentifier }
     let bundleIdentifier: String
     let appName: String
@@ -28,6 +28,17 @@ struct DefaultWindowSizeConfig: Codable, Defaults.Serializable, Equatable, Ident
     var capturedScreenHeight: CGFloat
     var capturedScreenOriginX: CGFloat
     var capturedScreenOriginY: CGFloat
+
+    // Identity is based solely on bundleIdentifier so that SwiftUI list
+    // identity stays stable when other properties change (prevents row
+    // recreation which causes icon flashing and layout glitches).
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.bundleIdentifier == rhs.bundleIdentifier
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(bundleIdentifier)
+    }
 }
 
 enum DefaultWindowSizeApplyMode: String, Codable, Defaults.Serializable, CaseIterable, Identifiable {
