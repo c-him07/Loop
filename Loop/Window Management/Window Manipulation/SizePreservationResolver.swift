@@ -27,10 +27,12 @@ enum SizePreservationResolver {
         bounds: CGRect,
         overrideActive: Bool
     ) -> CGRect? {
-        guard Defaults[.preserveWindowSize], !overrideActive else { return nil }
+        guard Defaults[.defaultWindowSizeEnabled], Defaults[.preserveWindowSize], !overrideActive else { return nil }
 
         guard let bundleID = window?.nsRunningApplication?.bundleIdentifier,
-              let config = Defaults[.preserveWindowSizeApps].first(where: { $0.bundleIdentifier == bundleID })
+              let config = Defaults[.defaultWindowSizeConfigs].first(where: {
+                  $0.bundleIdentifier == bundleID && $0.preserveSizeOnThrow && $0.isEnabled
+              })
         else { return nil }
 
         let savedSize = CGSize(width: config.width, height: config.height)
@@ -48,10 +50,12 @@ enum SizePreservationResolver {
         bounds: CGRect,
         overrideActive: Bool
     ) -> CGSize? {
-        guard Defaults[.preserveWindowSize], !overrideActive else { return nil }
+        guard Defaults[.defaultWindowSizeEnabled], Defaults[.preserveWindowSize], !overrideActive else { return nil }
 
         guard let bundleID = window?.nsRunningApplication?.bundleIdentifier,
-              let config = Defaults[.preserveWindowSizeApps].first(where: { $0.bundleIdentifier == bundleID })
+              let config = Defaults[.defaultWindowSizeConfigs].first(where: {
+                  $0.bundleIdentifier == bundleID && $0.preserveSizeOnThrow && $0.isEnabled
+              })
         else { return nil }
 
         return CGSize(width: config.width, height: config.height)

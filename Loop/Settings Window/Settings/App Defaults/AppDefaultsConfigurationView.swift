@@ -16,6 +16,8 @@ struct AppDefaultsConfigurationView: View {
     @Default(.defaultWindowSizeConfigs) private var configs
     @Default(.defaultWindowSizeShowMenuBarCapture) private var showMenuBarCapture
     @Default(.defaultWindowSizeGlobalShortcut) private var globalShortcut
+    @Default(.preserveWindowSize) private var preserveWindowSize
+    @Default(.preserveWindowSizeOverrideModifier) private var overrideModifier
 
     @State private var selectedApps = Set<DefaultWindowSizeConfig>()
     @State private var editingConfig: DefaultWindowSizeConfig?
@@ -27,13 +29,14 @@ struct AppDefaultsConfigurationView: View {
         Group {
             enableSection
             if isEnabled {
+                preserveSizeSection
                 appListSection
                 appCountFooter
                 globalShortcutSection
                 menuBarSection
             }
         }
-        .animation(luminareAnimation, value: isEnabled)
+        .animation(luminareAnimation, value: [isEnabled, preserveWindowSize])
     }
 
     // MARK: - Sections
@@ -41,6 +44,23 @@ struct AppDefaultsConfigurationView: View {
     private var enableSection: some View {
         LuminareSection(String(localized: "Default Window Size", comment: "Section header shown in settings")) {
             LuminareToggle("Enable default window size", isOn: $isEnabled)
+        }
+    }
+
+    private var preserveSizeSection: some View {
+        LuminareSection(String(localized: "Size Preservation", comment: "Section header shown in settings")) {
+            LuminareToggle("Preserve size on throw", isOn: $preserveWindowSize)
+
+            if preserveWindowSize {
+                LuminarePicker(
+                    elements: PreserveSizeOverrideModifier.allCases,
+                    selection: $overrideModifier,
+                    columns: 5
+                ) { modifier in
+                    Text(modifier.displayName)
+                        .font(.caption)
+                }
+            }
         }
     }
 

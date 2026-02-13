@@ -28,6 +28,7 @@ struct AppDefaultsDetailView: View {
 
                 sizeSection(index: index)
                 positionSection(index: index)
+                preserveSizeSection(index: index)
 
                 // Shortcut settings (only when trigger mode is Shortcut)
                 if configs[index].triggerMode == .shortcut {
@@ -122,6 +123,18 @@ struct AppDefaultsDetailView: View {
                 Text(mode.displayName)
                     .font(.caption)
             }
+        }
+    }
+
+    private func preserveSizeSection(index: Int) -> some View {
+        LuminareSection("Size Preservation") {
+            LuminareToggle("Preserve size on throw", isOn: $configs[index].preserveSizeOnThrow)
+
+            Text("When enabled, throwing this app's window preserves its saved size instead of filling the zone")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.top, 4)
         }
     }
 

@@ -475,7 +475,9 @@ final class DefaultWindowSizeManager {
         var configs = Defaults[.defaultWindowSizeConfigs]
 
         if let existingIndex = configs.firstIndex(where: { $0.bundleIdentifier == bundleID }) {
-            configs[existingIndex] = config
+            var updatedConfig = config
+            updatedConfig.preserveSizeOnThrow = configs[existingIndex].preserveSizeOnThrow
+            configs[existingIndex] = updatedConfig
         } else {
             guard configs.count < 25 else {
                 log.warn("Cannot add more apps: limit of 25 reached")

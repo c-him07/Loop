@@ -75,7 +75,6 @@ extension Defaults.Keys {
     static let preserveWindowSizeOverrideModifier = Key<PreserveSizeOverrideModifier>(
         "preserveWindowSizeOverrideModifier", default: .option, iCloud: true
     )
-    static let preserveWindowSizeApps = Key<[PreserveSizeAppConfig]>("preserveWindowSizeApps", default: [], iCloud: true)
 
     // Keybinds
     static let triggerKey = Key<Set<CGKeyCode>>("trigger", default: [.kVK_Function], iCloud: true)
