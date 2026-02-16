@@ -28,6 +28,65 @@ final class DefaultWindowSizeManager {
     // Cache: keybind → bundleIdentifier for O(1) lookup
     private var shortcutCache: [Set<CGKeyCode>: String] = [:]
 
+    // Sticky size preservation override: tracks apps whose override has been "locked in"
+    private var stickyOverriddenApps: Set<String> = []
+    private var windowCheckTask: Task<Void, Never>?
+
+    // MARK: - Sticky Size Preservation Override
+
+    func addStickyOverride(for bundleID: String) {
+        stickyOverriddenApps.insert(bundleID)
+        log.info("Sticky override enabled for \(bundleID)")
+        startWindowCheckIfNeeded()
+    }
+
+    func isStickyOverridden(bundleID: String) -> Bool {
+        stickyOverriddenApps.contains(bundleID)
+    }
+
+    private func clearStickyOverride(for bundleID: String) {
+        if stickyOverriddenApps.remove(bundleID) != nil {
+            log.info("Sticky override cleared for \(bundleID)")
+        }
+    }
+
+    private func startWindowCheckIfNeeded() {
+        guard windowCheckTask == nil, !stickyOverriddenApps.isEmpty else { return }
+        windowCheckTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                guard let self, !Task.isCancelled else { return }
+                self.checkForClosedWindows()
+                if self.stickyOverriddenApps.isEmpty {
+                    self.windowCheckTask = nil
+                    return
+                }
+            }
+        }
+    }
+
+    private func checkForClosedWindows() {
+        guard let windowList = CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID
+        ) as? [[String: Any]] else { return }
+
+        var appsWithWindows: Set<String> = []
+        for info in windowList {
+            guard let pid = info[kCGWindowOwnerPID as String] as? pid_t,
+                  let layer = info[kCGWindowLayer as String] as? Int,
+                  layer == 0 else { continue }
+            if let app = NSWorkspace.shared.runningApplications.first(where: { $0.processIdentifier == pid }),
+               let bundleID = app.bundleIdentifier {
+                appsWithWindows.insert(bundleID)
+            }
+        }
+
+        for bundleID in stickyOverriddenApps where !appsWithWindows.contains(bundleID) {
+            clearStickyOverride(for: bundleID)
+        }
+    }
+
     // MARK: - Lifecycle
 
     func start() {
@@ -103,6 +162,9 @@ final class DefaultWindowSizeManager {
         terminateObserverTask = nil
         configsObservation?.invalidate()
         configsObservation = nil
+        windowCheckTask?.cancel()
+        windowCheckTask = nil
+        stickyOverriddenApps.removeAll()
         removeAllWindowObservers()
         stopShortcutMonitor()
     }
@@ -196,6 +258,7 @@ final class DefaultWindowSizeManager {
         // Shortcut mode: always apply immediately (no check-then-fix)
         log.info("Shortcut triggered: applying default size to \(config.appName)")
         window.setFrame(targetFrame)
+        clearStickyOverride(for: bundleID)
 
         if config.shortcutFocusBehavior == .bringToFront {
             window.focus()
@@ -223,6 +286,7 @@ final class DefaultWindowSizeManager {
 
         log.info("Global shortcut: applying default size to \(config.appName)")
         window.setFrame(targetFrame)
+        clearStickyOverride(for: bundleID)
     }
 
     // MARK: - App Launch Handling
@@ -277,6 +341,7 @@ final class DefaultWindowSizeManager {
                 } else {
                     log.info("Window already matches default size for \(config.appName)")
                 }
+                clearStickyOverride(for: config.bundleIdentifier)
                 return
             } catch {
                 try? await Task.sleep(for: .milliseconds(200))
@@ -412,6 +477,9 @@ final class DefaultWindowSizeManager {
     private func handleAppTerminate(_ notification: Notification) {
         guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else {
             return
+        }
+        if let bundleID = app.bundleIdentifier {
+            clearStickyOverride(for: bundleID)
         }
         removeWindowObserver(for: app.processIdentifier)
     }

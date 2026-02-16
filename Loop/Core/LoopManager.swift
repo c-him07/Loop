@@ -191,6 +191,12 @@ extension LoopManager {
                 }
             }
 
+            // Set sticky override if this throw used the override modifier
+            if resizeContext.isSizePreservationOverridden,
+               let bundleID = resizeContext.window?.nsRunningApplication?.bundleIdentifier {
+                DefaultWindowSizeManager.shared.addStickyOverride(for: bundleID)
+            }
+
             // Icon stuff
             Defaults[.timesLooped] += 1
             IconManager.checkIfUnlockedNewIcon()
@@ -235,7 +241,10 @@ extension LoopManager {
 
         if Defaults[.preserveWindowSize] {
             if let flag = Defaults[.preserveWindowSizeOverrideModifier].eventFlag {
-                resizeContext.isSizePreservationOverridden = keybindTrigger.effectiveEventFlags.contains(flag)
+                let modifierHeld = keybindTrigger.effectiveEventFlags.contains(flag)
+                let stickyActive = resizeContext.window?.nsRunningApplication?.bundleIdentifier
+                    .map { DefaultWindowSizeManager.shared.isStickyOverridden(bundleID: $0) } ?? false
+                resizeContext.isSizePreservationOverridden = modifierHeld || stickyActive
             } else {
                 resizeContext.isSizePreservationOverridden = false
             }
