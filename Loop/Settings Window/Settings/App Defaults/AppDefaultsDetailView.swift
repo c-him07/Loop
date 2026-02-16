@@ -13,6 +13,7 @@ struct AppDefaultsDetailView: View {
     @Environment(\.luminareAnimation) private var luminareAnimation
 
     @Default(.defaultWindowSizeConfigs) private var configs
+    @Default(.preserveWindowSize) private var preserveWindowSizeMaster
 
     @Binding var isPresented: Bool
     let config: DefaultWindowSizeConfig
@@ -137,13 +138,24 @@ struct AppDefaultsDetailView: View {
 
     private func preserveSizeSection(index: Int) -> some View {
         LuminareSection("Size Preservation") {
-            LuminareToggle("Preserve size on throw", isOn: $configs[index].preserveSizeOnThrow)
+            if preserveWindowSizeMaster {
+                LuminareToggle("Preserve size on throw", isOn: $configs[index].preserveSizeOnThrow)
 
-            Text("When enabled, throwing this app's window preserves its saved size instead of filling the zone")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
-                .padding(.top, 4)
+                Text("When enabled, throwing this app's window preserves its saved size instead of filling the zone")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.top, 4)
+            } else {
+                Text("Feature disabled")
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+
+                Text("Enable \"Preserve size on throw\" in the Size Preservation settings to configure this option")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .padding(.horizontal, 8)
+            }
         }
     }
 
