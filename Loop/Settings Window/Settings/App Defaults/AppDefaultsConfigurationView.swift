@@ -9,6 +9,10 @@ import Defaults
 import Luminare
 import SwiftUI
 
+private class EditingConfigHolder: ObservableObject {
+    @Published var config: DefaultWindowSizeConfig?
+}
+
 struct AppDefaultsConfigurationView: View {
     @Environment(\.luminareAnimation) private var luminareAnimation
 
@@ -17,7 +21,7 @@ struct AppDefaultsConfigurationView: View {
     @Default(.defaultWindowSizeShowMenuBarCapture) private var showMenuBarCapture
     @Default(.defaultWindowSizeGlobalShortcut) private var globalShortcut
     @State private var selectedApps = Set<DefaultWindowSizeConfig>()
-    @State private var editingConfig: DefaultWindowSizeConfig?
+    @StateObject private var editingHolder = EditingConfigHolder()
     @State private var isDetailPresented = false
     @State private var showDuplicateAlert = false
     @State private var showLimitAlert = false
@@ -88,7 +92,7 @@ struct AppDefaultsConfigurationView: View {
                 id: \.self
             ) { item in
                 AppDefaultsListRow(config: item, onEdit: { config in
-                    editingConfig = config
+                    editingHolder.config = config
                     isDetailPresented = true
                 })
             } emptyView: {
@@ -106,18 +110,17 @@ struct AppDefaultsConfigurationView: View {
                 .padding()
             }
             .luminareRoundingBehavior(bottom: true)
+            .luminareListItemHeight(54)
         }
         .luminareModalWithPredefinedSheetStyle(
             isPresented: $isDetailPresented,
             isCompact: false
         ) {
-            if let editingConfig {
-                AppDefaultsDetailView(
-                    isPresented: $isDetailPresented,
-                    config: editingConfig
-                )
-                .frame(width: 400)
-            }
+            AppDefaultsDetailViewWrapper(
+                isPresented: $isDetailPresented,
+                editingHolder: editingHolder
+            )
+            .frame(width: 400)
         }
         .luminareSheetClosesOnDefocus()
         .alert("App Already Configured", isPresented: $showDuplicateAlert) {
@@ -258,7 +261,7 @@ struct AppDefaultsListRow: View {
             VStack(alignment: .leading) {
                 Text(config.appName)
 
-                Text("\(Int(config.width)) x \(Int(config.height))")
+                Text("\(Int(config.width)) x \(Int(config.height)) px")
                     .foregroundStyle(.secondary)
                     .font(.caption)
             }
@@ -287,6 +290,24 @@ struct AppDefaultsListRow: View {
             return
         }
         appIcon = NSWorkspace.shared.icon(forFile: appURL.path)
+    }
+}
+
+// MARK: - Detail View Wrapper
+
+/// Wrapper that observes `EditingConfigHolder` so the modal content updates reactively
+/// even across the NSHostingView boundary used by Luminare's modal system.
+private struct AppDefaultsDetailViewWrapper: View {
+    @Binding var isPresented: Bool
+    @ObservedObject var editingHolder: EditingConfigHolder
+
+    var body: some View {
+        if let config = editingHolder.config {
+            AppDefaultsDetailView(
+                isPresented: $isPresented,
+                config: config
+            )
+        }
     }
 }
 

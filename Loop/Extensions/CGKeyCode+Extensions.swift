@@ -336,7 +336,7 @@ extension CGKeyCode {
                 return nil
             }
 
-            return String(utf16CodeUnits: characters, count: length)
+            return String(utf16CodeUnits: characters, count: length).uppercased()
         }
     }
 }
