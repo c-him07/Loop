@@ -57,6 +57,7 @@ struct AppDefaultsDetailView: View {
                 }
             }
         }
+        .luminareCornerRadius(6)
         .animation(luminareAnimation, value: configIndex.flatMap { configs[safe: $0]?.triggerMode })
         .padding()
     }

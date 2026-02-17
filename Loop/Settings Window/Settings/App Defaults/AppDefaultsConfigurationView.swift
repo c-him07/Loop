@@ -346,6 +346,7 @@ struct PreserveSizeConfigureView: View {
                 Text("Close", comment: "Label for a button that closes a modal window")
             }
         }
+        .luminareCornerRadius(6)
         .animation(luminareAnimation, value: preserveWindowSize)
         .padding()
     }
