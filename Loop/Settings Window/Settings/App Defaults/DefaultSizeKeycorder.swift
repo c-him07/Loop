@@ -88,6 +88,7 @@ struct DefaultSizeKeycorder: View {
                 .buttonStyle(.plain)
             }
         }
+        .luminareCornerRadius(8)
         .onChange(of: validCurrentKeybind) { _ in
             if selectionKeybind != validCurrentKeybind {
                 selectionKeybind = validCurrentKeybind
