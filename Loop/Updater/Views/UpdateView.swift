@@ -10,8 +10,6 @@ import Luminare
 import SwiftUI
 
 struct UpdateView: View {
-    @Environment(\.luminareTintColor) var tintColor
-    @Environment(\.luminareAnimation) var luminareAnimation
     @Environment(\.colorScheme) var colorScheme
     @ObservedObject var updater = Updater.shared
 
@@ -179,66 +177,17 @@ struct UpdateView: View {
             Button {
                 Updater.shared.dismissWindow()
             } label: {
-                Text(updater.installState.isFailure ? "Try again later" : "Remind me later")
-                    .contentTransition(.numericText())
-                    .padding(.trailing, 4)
-                    .luminarePopover(attachedTo: .topTrailing, hidden: updater.installState.errorDescription == nil) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.secondary)
-                                .padding(4)
-
-                            Text(updater.installState.errorDescription ?? "")
-                                .multilineTextAlignment(.leading)
-                                .frame(maxWidth: 300, alignment: .leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(12)
-                    }
+                Text("Remind me later")
             }
-            .disabled(updater.installState == .installing || updater.installState == .readyToRestart)
 
-            Button(role: updater.installState.isFailure ? .destructive : nil) {
-                Task {
-                    if updater.installState == .readyToRestart {
-                        await Updater.shared.relaunchAfterUpdate()
-                        return
-                    }
-
-                    try await Updater.shared.downloadAndInstallUpdate()
-                }
+            Button {
+                NSWorkspace.shared.open(URL(string: "https://github.com/MrKai77/Loop/releases")!)
             } label: {
-                ZStack {
-                    if updater.installState == .installing {
-                        Capsule()
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 5)
-                            .foregroundStyle(.quinary)
-                            .overlay {
-                                GeometryReader { geo in
-                                    Capsule()
-                                        .foregroundStyle(tintColor)
-                                        .frame(width: CGFloat(updater.progressBar) * geo.size.width)
-                                        .animation(.smooth(duration: 0.8), value: updater.progressBar)
-                                        .shadow(color: tintColor.opacity(0.1), radius: 12)
-                                        .shadow(color: tintColor.opacity(0.4), radius: 6)
-                                        .shadow(color: tintColor, radius: 1)
-                                }
-                            }
-                            .padding(.horizontal, 12)
-                    }
-
-                    Text(updater.installState.label)
-                        .contentTransition(.numericText())
-                        .opacity(updater.installState == .installing ? 0 : 1)
-                        .opacity(updater.installState.isFailure ? 0.5 : 1.0)
-                }
+                Text("View on GitHub")
             }
-            .allowsHitTesting(updater.installState.isUpdateButtonInteractive)
         }
         .luminareCornerRadius(8)
         .padding(12)
-        .animation(luminareAnimation, value: updater.installState)
         .overlay {
             VStack {
                 Divider()
