@@ -18,9 +18,7 @@ struct DefaultWindowSizeConfig: Codable, Defaults.Serializable, Identifiable, Ha
     var height: CGFloat
     var x: CGFloat
     var y: CGFloat
-    var applyMode: DefaultWindowSizeApplyMode
     var positionMode: DefaultWindowSizePositionMode
-    var triggerMode: DefaultWindowSizeTriggerMode
     var keybind: Set<CGKeyCode>
     var shortcutFocusBehavior: DefaultWindowSizeShortcutFocusBehavior
     // Screen dimensions at capture time (for proportional conversion)
@@ -49,9 +47,7 @@ struct DefaultWindowSizeConfig: Codable, Defaults.Serializable, Identifiable, Ha
         height: CGFloat,
         x: CGFloat,
         y: CGFloat,
-        applyMode: DefaultWindowSizeApplyMode,
         positionMode: DefaultWindowSizePositionMode,
-        triggerMode: DefaultWindowSizeTriggerMode,
         keybind: Set<CGKeyCode>,
         shortcutFocusBehavior: DefaultWindowSizeShortcutFocusBehavior,
         capturedScreenWidth: CGFloat,
@@ -67,9 +63,7 @@ struct DefaultWindowSizeConfig: Codable, Defaults.Serializable, Identifiable, Ha
         self.height = height
         self.x = x
         self.y = y
-        self.applyMode = applyMode
         self.positionMode = positionMode
-        self.triggerMode = triggerMode
         self.keybind = keybind
         self.shortcutFocusBehavior = shortcutFocusBehavior
         self.capturedScreenWidth = capturedScreenWidth
@@ -88,9 +82,7 @@ struct DefaultWindowSizeConfig: Codable, Defaults.Serializable, Identifiable, Ha
         height = try container.decode(CGFloat.self, forKey: .height)
         x = try container.decode(CGFloat.self, forKey: .x)
         y = try container.decode(CGFloat.self, forKey: .y)
-        applyMode = try container.decode(DefaultWindowSizeApplyMode.self, forKey: .applyMode)
         positionMode = try container.decode(DefaultWindowSizePositionMode.self, forKey: .positionMode)
-        triggerMode = try container.decode(DefaultWindowSizeTriggerMode.self, forKey: .triggerMode)
         keybind = try container.decode(Set<CGKeyCode>.self, forKey: .keybind)
         shortcutFocusBehavior = try container.decode(DefaultWindowSizeShortcutFocusBehavior.self, forKey: .shortcutFocusBehavior)
         capturedScreenWidth = try container.decode(CGFloat.self, forKey: .capturedScreenWidth)
@@ -98,20 +90,6 @@ struct DefaultWindowSizeConfig: Codable, Defaults.Serializable, Identifiable, Ha
         capturedScreenOriginX = try container.decode(CGFloat.self, forKey: .capturedScreenOriginX)
         capturedScreenOriginY = try container.decode(CGFloat.self, forKey: .capturedScreenOriginY)
         preserveSizeOnThrow = try container.decodeIfPresent(Bool.self, forKey: .preserveSizeOnThrow) ?? false
-    }
-}
-
-enum DefaultWindowSizeApplyMode: String, Codable, Defaults.Serializable, CaseIterable, Identifiable {
-    case appLaunchOnly
-    case allNewWindows
-
-    var id: String { rawValue }
-
-    var displayName: String {
-        switch self {
-        case .appLaunchOnly: "App Launch Only"
-        case .allNewWindows: "All New Windows"
-        }
     }
 }
 
@@ -125,20 +103,6 @@ enum DefaultWindowSizePositionMode: String, Codable, Defaults.Serializable, Case
         switch self {
         case .absolute: "Absolute"
         case .proportional: "Proportional"
-        }
-    }
-}
-
-enum DefaultWindowSizeTriggerMode: String, Codable, Defaults.Serializable, CaseIterable, Identifiable {
-    case auto
-    case shortcut
-
-    var id: String { rawValue }
-
-    var displayName: String {
-        switch self {
-        case .auto: "Auto"
-        case .shortcut: "Shortcut"
         }
     }
 }

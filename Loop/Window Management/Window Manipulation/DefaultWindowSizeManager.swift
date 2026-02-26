@@ -16,11 +16,9 @@ final class DefaultWindowSizeManager {
     static let shared = DefaultWindowSizeManager()
     private init() {}
 
-    private var launchObserverTask: Task<Void, Never>?
     private var terminateObserverTask: Task<Void, Never>?
     private var settingsObservation: Defaults.Observation?
     private var configsObservation: Defaults.Observation?
-    private var windowObservers: [pid_t: (observer: AXObserver, element: AXUIElement)] = [:]
 
     // Shortcut system
     private var shortcutMonitor: ActiveEventMonitor?
@@ -116,18 +114,7 @@ final class DefaultWindowSizeManager {
     // MARK: - Observers
 
     private func startObserving() {
-        guard launchObserverTask == nil else { return }
-
-        // App launch observer (for auto mode)
-        launchObserverTask = Task { [weak self] in
-            let notifications = NSWorkspace.shared.notificationCenter.notifications(
-                named: NSWorkspace.didLaunchApplicationNotification
-            )
-            for await notification in notifications {
-                guard !Task.isCancelled else { return }
-                await self?.handleAppLaunch(notification)
-            }
-        }
+        guard terminateObserverTask == nil else { return }
 
         // App terminate observer (cleanup)
         terminateObserverTask = Task { [weak self] in
@@ -139,9 +126,6 @@ final class DefaultWindowSizeManager {
                 self?.handleAppTerminate(notification)
             }
         }
-
-        // Register AXObservers for already-running apps that have "allNewWindows" mode
-        registerExistingAppsForWindowCreation()
 
         // Start shortcut monitor
         rebuildShortcutCache()
@@ -156,8 +140,6 @@ final class DefaultWindowSizeManager {
     }
 
     private func stopObserving() {
-        launchObserverTask?.cancel()
-        launchObserverTask = nil
         terminateObserverTask?.cancel()
         terminateObserverTask = nil
         configsObservation?.invalidate()
@@ -165,7 +147,6 @@ final class DefaultWindowSizeManager {
         windowCheckTask?.cancel()
         windowCheckTask = nil
         stickyOverriddenApps.removeAll()
-        removeAllWindowObservers()
         stopShortcutMonitor()
     }
 
@@ -289,68 +270,6 @@ final class DefaultWindowSizeManager {
         clearStickyOverride(for: bundleID)
     }
 
-    // MARK: - App Launch Handling
-
-    private func handleAppLaunch(_ notification: Notification) async {
-        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-              let bundleID = app.bundleIdentifier else {
-            return
-        }
-
-        // Skip Loop itself
-        if bundleID == Bundle.main.bundleIdentifier { return }
-
-        // Skip excluded apps
-        let excludedBundleIDs = Defaults[.excludedApps].compactMap { url in
-            NSMetadataItem(url: url)?.value(forAttribute: NSMetadataItemCFBundleIdentifierKey) as? String
-        }
-        if excludedBundleIDs.contains(bundleID) { return }
-
-        guard let config = Defaults[.defaultWindowSizeConfigs].first(where: { $0.bundleIdentifier == bundleID }),
-              config.isEnabled,
-              config.triggerMode == .auto else {
-            return
-        }
-
-        log.info("App launched with default window size config: \(config.appName)")
-
-        // Wait for the window to appear (retry loop)
-        await applyDefaultSizeAfterLaunch(app: app, config: config)
-
-        // If allNewWindows mode, register AXObserver for future windows
-        if config.applyMode == .allNewWindows {
-            registerWindowCreationObserver(for: app, config: config)
-        }
-    }
-
-    private func applyDefaultSizeAfterLaunch(app: NSRunningApplication, config: DefaultWindowSizeConfig) async {
-        let pid = app.processIdentifier
-
-        // Retry loop: check every 0.2s for up to 3 seconds
-        for _ in 0..<15 {
-            do {
-                let window = try Window(pid: pid)
-                let currentFrame = window.frame
-
-                let targetFrame = computeTargetFrame(config: config, windowFrame: currentFrame)
-
-                // Check-then-fix: only resize if not matching (within 2px tolerance)
-                if !framesMatch(currentFrame, targetFrame) {
-                    log.info("Applying default size to \(config.appName): \(targetFrame)")
-                    window.setFrame(targetFrame)
-                } else {
-                    log.info("Window already matches default size for \(config.appName)")
-                }
-                clearStickyOverride(for: config.bundleIdentifier)
-                return
-            } catch {
-                try? await Task.sleep(for: .milliseconds(200))
-            }
-        }
-
-        log.warn("Could not find window for \(config.appName) after 3 seconds")
-    }
-
     // MARK: - Frame Computation
 
     func computeTargetFrame(config: DefaultWindowSizeConfig, windowFrame: CGRect) -> CGRect {
@@ -418,60 +337,6 @@ final class DefaultWindowSizeManager {
         return NSScreen.screens.first { $0.displayBounds.contains(center) }
     }
 
-    // MARK: - AXObserver for "All New Windows" Mode
-
-    private func registerExistingAppsForWindowCreation() {
-        let configs = Defaults[.defaultWindowSizeConfigs]
-        for config in configs where config.isEnabled && config.triggerMode == .auto && config.applyMode == .allNewWindows {
-            if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == config.bundleIdentifier }) {
-                registerWindowCreationObserver(for: app, config: config)
-            }
-        }
-    }
-
-    private func registerWindowCreationObserver(for app: NSRunningApplication, config: DefaultWindowSizeConfig) {
-        let pid = app.processIdentifier
-        guard windowObservers[pid] == nil else { return }
-
-        var observer: AXObserver?
-        let result = AXObserverCreate(pid, { (_, element, _, refcon) in
-            guard let refcon else { return }
-            let manager = Unmanaged<DefaultWindowSizeManager>.fromOpaque(refcon).takeUnretainedValue()
-            Task { @MainActor in
-                manager.handleWindowCreated(element: element)
-            }
-        }, &observer)
-
-        guard result == .success, let observer else {
-            log.warn("Failed to create AXObserver for \(config.appName)")
-            return
-        }
-
-        let appElement = AXUIElementCreateApplication(pid)
-        AXObserverAddNotification(observer, appElement, kAXWindowCreatedNotification as CFString, Unmanaged.passUnretained(self).toOpaque())
-        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
-
-        windowObservers[pid] = (observer: observer, element: appElement)
-        log.info("Registered window creation observer for \(config.appName)")
-    }
-
-    private func handleWindowCreated(element: AXUIElement) {
-        guard let window = try? Window(element: element),
-              let bundleID = window.nsRunningApplication?.bundleIdentifier,
-              let config = Defaults[.defaultWindowSizeConfigs].first(where: { $0.bundleIdentifier == bundleID }),
-              config.isEnabled else {
-            return
-        }
-
-        let currentFrame = window.frame
-        let targetFrame = computeTargetFrame(config: config, windowFrame: currentFrame)
-
-        if !framesMatch(currentFrame, targetFrame) {
-            log.info("Applying default size to new window of \(config.appName)")
-            window.setFrame(targetFrame)
-        }
-    }
-
     // MARK: - App Termination
 
     private func handleAppTerminate(_ notification: Notification) {
@@ -480,19 +345,6 @@ final class DefaultWindowSizeManager {
         }
         if let bundleID = app.bundleIdentifier {
             clearStickyOverride(for: bundleID)
-        }
-        removeWindowObserver(for: app.processIdentifier)
-    }
-
-    private func removeWindowObserver(for pid: pid_t) {
-        guard let entry = windowObservers.removeValue(forKey: pid) else { return }
-        AXObserverRemoveNotification(entry.observer, entry.element, kAXWindowCreatedNotification as CFString)
-        CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(entry.observer), .defaultMode)
-    }
-
-    private func removeAllWindowObservers() {
-        for pid in windowObservers.keys {
-            removeWindowObserver(for: pid)
         }
     }
 
@@ -529,9 +381,7 @@ final class DefaultWindowSizeManager {
             height: frame.height,
             x: frame.origin.x,
             y: frame.origin.y,
-            applyMode: .appLaunchOnly,
             positionMode: .absolute,
-            triggerMode: .auto,
             keybind: [],
             shortcutFocusBehavior: .bringToFront,
             capturedScreenWidth: screenFrame.width,

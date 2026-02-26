@@ -30,16 +30,7 @@ struct AppDefaultsDetailView: View {
                 sizeSection(index: index)
                 positionSection(index: index)
                 preserveSizeSection(index: index)
-
-                // Shortcut settings (only when trigger mode is Shortcut)
-                if configs[index].triggerMode == .shortcut {
-                    shortcutSection(index: index)
-                }
-
-                // Apply mode (only when trigger mode is Auto)
-                if configs[index].triggerMode == .auto {
-                    autoModeSection(index: index)
-                }
+                shortcutSection(index: index)
 
                 HStack(spacing: 8) {
                     Button("Re-Capture") {
@@ -58,7 +49,6 @@ struct AppDefaultsDetailView: View {
             }
         }
         .luminareCornerRadius(6)
-        .animation(luminareAnimation, value: configIndex.flatMap { configs[safe: $0]?.triggerMode })
         .padding()
     }
 
@@ -68,15 +58,6 @@ struct AppDefaultsDetailView: View {
     private func appHeader(index: Int) -> some View {
         LuminareSection(configs[index].appName) {
             LuminareToggle("Enabled", isOn: $configs[index].isEnabled)
-
-            LuminarePicker(
-                elements: DefaultWindowSizeTriggerMode.allCases,
-                selection: $configs[index].triggerMode,
-                columns: 2
-            ) { mode in
-                Text(mode.displayName)
-                    .font(.caption)
-            }
         }
     }
 
@@ -178,19 +159,6 @@ struct AppDefaultsDetailView: View {
                 columns: 2
             ) { behavior in
                 Text(behavior.displayName)
-                    .font(.caption)
-            }
-        }
-    }
-
-    private func autoModeSection(index: Int) -> some View {
-        LuminareSection("Auto Mode Options") {
-            LuminarePicker(
-                elements: DefaultWindowSizeApplyMode.allCases,
-                selection: $configs[index].applyMode,
-                columns: 2
-            ) { mode in
-                Text(mode.displayName)
                     .font(.caption)
             }
         }
