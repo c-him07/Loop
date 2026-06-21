@@ -102,6 +102,12 @@ enum WindowEngine {
             }
         }
 
+        SmartFitResolver.adjustNeighborIfNeeded(
+                    for: window,
+                    direction: context.action.direction,
+                    targetFrame: targetFrame,
+                    bounds: context.bounds
+                )
         let postResizeProperties = context.resolvedWindowProperties.map {
             Window.ResolvedProperties(updating: finalFrame, from: $0)
         }

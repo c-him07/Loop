@@ -32,11 +32,13 @@ struct BehaviorConfigurationView: View {
     @Default(.shiftFocusWhenStashed) var shiftFocusWhenStashed
 
     @State private var isPaddingConfigurationViewPresented = false
+    @State private var isSmartFitConfigurationViewPresented = false
 
     var body: some View {
         LuminareForm {
             generalSection
             windowSection
+            smartFitSection
             cursorSection
             windowSnappingSection
             stageManagerSection
@@ -90,6 +92,18 @@ struct BehaviorConfigurationView: View {
         }
     }
 
+    private var smartFitSection: some View {
+            LuminareSection(String(localized: "Smart Fit", comment: "Section header shown in settings")) {
+                LuminareButton("Smart Fit", "Configure…") {
+                    isSmartFitConfigurationViewPresented = true
+                }
+                .luminareModal(isPresented: $isSmartFitConfigurationViewPresented) {
+                    SmartFitConfigurationView(isPresented: $isSmartFitConfigurationViewPresented)
+                        .frame(width: 400)
+                        .luminareModalCornerRadius(24)
+                }
+            }
+        }
     private var cursorSection: some View {
         LuminareSection(String(localized: "Cursor", comment: "Section header shown in settings")) {
             // This can only be enabled when the preview is visible.

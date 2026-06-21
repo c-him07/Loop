@@ -59,6 +59,9 @@ extension Defaults.Keys {
     static let stashedWindowVisiblePadding = Key<CGFloat>("stashedWindowVisiblePadding", default: 20, iCloud: true)
     static let shiftFocusWhenStashed = Key<Bool>("shiftFocusWhenStashed", default: true, iCloud: true)
     static let cycleModeRestartEnabled = Key<Bool>("cycleModeRestartEnabled", default: false, iCloud: true)
+    // Smart Fit
+        static let smartFitEnabled = Key<Bool>("smartFitEnabled", default: false, iCloud: true)
+        static let smartFitMinimumPercentage = Key<CGFloat>("smartFitMinimumPercentage", default: 20, iCloud: true)
 
     // Keybinds
     static let triggerKey = Key<Set<CGKeyCode>>("trigger", default: [.kVK_Function], iCloud: true)
