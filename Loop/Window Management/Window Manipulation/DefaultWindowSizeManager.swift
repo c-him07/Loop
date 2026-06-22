@@ -1,0 +1,352 @@
+//
+//  DefaultWindowSizeManager.swift
+//  Loop
+//
+//  Created by Anson Chu on 2026-02-11.
+//
+
+import Carbon.HIToolbox
+import Defaults
+import Scribe
+import SwiftUI
+
+@Loggable
+@MainActor
+final class DefaultWindowSizeManager {
+    static let shared = DefaultWindowSizeManager()
+    private init() {}
+
+    private var settingsObservation: Defaults.Observation?
+    private var configsObservation: Defaults.Observation?
+
+    // Shortcut system
+    private var shortcutMonitor: ActiveEventMonitor?
+    private var pressedKeys: Set<CGKeyCode> = []
+    // Cache: keybind → bundleIdentifier for O(1) lookup
+    private var shortcutCache: [Set<CGKeyCode>: String] = [:]
+
+    // MARK: - Lifecycle
+
+    func start() {
+        settingsObservation = Defaults.observe(.defaultWindowSizeEnabled) { [weak self] change in
+            Task { @MainActor in
+                if change.newValue {
+                    self?.startObserving()
+                } else {
+                    self?.stopObserving()
+                }
+            }
+        }
+
+        if Defaults[.defaultWindowSizeEnabled] {
+            startObserving()
+        }
+    }
+
+    func stop() {
+        settingsObservation?.invalidate()
+        settingsObservation = nil
+        configsObservation?.invalidate()
+        configsObservation = nil
+        stopObserving()
+    }
+
+    // MARK: - Observers
+
+    private func startObserving() {
+
+        // Start shortcut monitor
+        rebuildShortcutCache()
+        startShortcutMonitor()
+
+        // Observe config changes to rebuild shortcut cache
+        configsObservation = Defaults.observe(.defaultWindowSizeConfigs) { [weak self] _ in
+            Task { @MainActor in
+                self?.rebuildShortcutCache()
+            }
+        }
+    }
+
+    private func stopObserving() {
+        configsObservation?.invalidate()
+        configsObservation = nil
+        stopShortcutMonitor()
+    }
+
+    // MARK: - Shortcut Monitor
+
+    private func startShortcutMonitor() {
+        guard shortcutMonitor == nil else { return }
+
+        shortcutMonitor = ActiveEventMonitor(
+            "default_window_size_shortcut",
+            events: [.keyDown, .keyUp, .flagsChanged]
+        ) { [weak self] event -> ActiveEventMonitor.EventHandling in
+            guard let self else { return .forward }
+
+            let type = event.type
+
+            if type == .flagsChanged {
+                let flags = event.flags
+                self.pressedKeys = self.pressedKeys.filter { !$0.isModifier }
+                self.pressedKeys.formUnion(flags.keyCodes.map(\.baseModifier))
+                return .forward
+            }
+
+            if type == .keyDown {
+                let keyCode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
+                self.pressedKeys.insert(keyCode)
+
+                let allKeys = Set(self.pressedKeys.map(\.baseModifier))
+
+                // Check per-app shortcuts
+                if let bundleID = self.shortcutCache[allKeys] {
+                    Task { @MainActor in
+                        self.handleShortcutTriggered(bundleID: bundleID)
+                    }
+                    return .ignore
+                }
+
+                // Check global shortcut
+                let globalShortcut = Defaults[.defaultWindowSizeGlobalShortcut]
+                if !globalShortcut.isEmpty, allKeys == globalShortcut {
+                    Task { @MainActor in
+                        self.handleGlobalShortcutTriggered()
+                    }
+                    return .ignore
+                }
+            }
+
+            if type == .keyUp {
+                let keyCode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
+                self.pressedKeys.remove(keyCode)
+            }
+
+            return .forward
+        }
+
+        shortcutMonitor?.start()
+    }
+
+    private func stopShortcutMonitor() {
+        shortcutMonitor?.stop()
+        shortcutMonitor = nil
+        pressedKeys.removeAll()
+    }
+
+    private func rebuildShortcutCache() {
+        shortcutCache.removeAll()
+        for config in Defaults[.defaultWindowSizeConfigs] where config.isEnabled && !config.keybind.isEmpty {
+            shortcutCache[config.keybind] = config.bundleIdentifier
+        }
+    }
+
+    // MARK: - Shortcut Handling
+
+    private func handleShortcutTriggered(bundleID: String) {
+        guard let config = Defaults[.defaultWindowSizeConfigs].first(where: { $0.bundleIdentifier == bundleID }),
+              config.isEnabled else {
+            return
+        }
+
+        guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == bundleID }) else {
+            return // App not running, do nothing
+        }
+
+        let pid = app.processIdentifier
+
+        guard let window = try? Window(pid: pid) else {
+            return // No window, do nothing
+        }
+
+        let currentFrame = window.frame
+        let targetFrame = computeTargetFrame(config: config, windowFrame: currentFrame)
+
+        // Shortcut mode: always apply immediately (no check-then-fix)
+        log.info("Shortcut triggered: applying default size to \(config.appName)")
+        window.setFrameSynchronously(targetFrame)
+
+        if config.shortcutFocusBehavior == .bringToFront {
+            window.focus()
+        }
+    }
+
+    private func handleGlobalShortcutTriggered() {
+        guard let frontApp = NSWorkspace.shared.frontmostApplication,
+              let bundleID = frontApp.bundleIdentifier else {
+            return
+        }
+
+        guard let config = Defaults[.defaultWindowSizeConfigs].first(where: { $0.bundleIdentifier == bundleID }),
+              config.isEnabled else {
+            return // Not configured or disabled, silently ignore
+        }
+
+        let pid = frontApp.processIdentifier
+        guard let window = try? Window(pid: pid) else {
+            return
+        }
+
+        let currentFrame = window.frame
+        let targetFrame = computeTargetFrame(config: config, windowFrame: currentFrame)
+
+        log.info("Global shortcut: applying default size to \(config.appName)")
+        window.setFrameSynchronously(targetFrame)
+    }
+
+    // MARK: - Frame Computation
+
+    func computeTargetFrame(config: DefaultWindowSizeConfig, windowFrame: CGRect) -> CGRect {
+        let screen = screenContaining(frame: windowFrame) ?? NSScreen.main ?? NSScreen.screens[0]
+        let screenFrame = screen.cgSafeScreenFrame
+
+        let sameScreen = abs(screenFrame.width - config.capturedScreenWidth) < 1.0
+                      && abs(screenFrame.height - config.capturedScreenHeight) < 1.0
+        let useProportional = config.positionMode == .proportional || !sameScreen
+
+        var targetFrame: CGRect
+
+        if useProportional {
+            let xRatio = (config.x - config.capturedScreenOriginX) / config.capturedScreenWidth
+            let yRatio = (config.y - config.capturedScreenOriginY) / config.capturedScreenHeight
+            let wRatio = config.width / config.capturedScreenWidth
+            let hRatio = config.height / config.capturedScreenHeight
+
+            let newX = screenFrame.origin.x + (xRatio * screenFrame.width)
+            let newY = screenFrame.origin.y + (yRatio * screenFrame.height)
+            let newW = wRatio * screenFrame.width
+            let newH = hRatio * screenFrame.height
+
+            targetFrame = CGRect(x: newX, y: newY, width: newW, height: newH)
+        } else {
+            targetFrame = CGRect(x: config.x, y: config.y, width: config.width, height: config.height)
+        }
+
+        targetFrame = clampToScreen(targetFrame, screenFrame: screenFrame)
+
+        return targetFrame
+    }
+
+    private func clampToScreen(_ frame: CGRect, screenFrame: CGRect) -> CGRect {
+        var result = frame
+
+        result.size.width = min(result.size.width, screenFrame.width)
+        result.size.height = min(result.size.height, screenFrame.height)
+
+        if result.maxX > screenFrame.maxX {
+            result.origin.x = screenFrame.maxX - result.width
+        }
+        if result.minX < screenFrame.minX {
+            result.origin.x = screenFrame.minX
+        }
+        if result.maxY > screenFrame.maxY {
+            result.origin.y = screenFrame.maxY - result.height
+        }
+        if result.minY < screenFrame.minY {
+            result.origin.y = screenFrame.minY
+        }
+
+        return result
+    }
+
+    private func framesMatch(_ a: CGRect, _ b: CGRect) -> Bool {
+        abs(a.origin.x - b.origin.x) <= 2
+            && abs(a.origin.y - b.origin.y) <= 2
+            && abs(a.width - b.width) <= 2
+            && abs(a.height - b.height) <= 2
+    }
+
+    private func screenContaining(frame: CGRect) -> NSScreen? {
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        return NSScreen.screens.first { $0.displayBounds.contains(center) }
+    }
+
+    // MARK: - Capture
+
+    @discardableResult
+    func captureAndSaveFrontmostWindow() -> Bool {
+        // Find the frontmost app that isn't Loop itself.
+        // When called from settings, Loop is frontmost, so we need the app behind it.
+        let targetApp = resolveTargetApp()
+
+        guard let targetApp, let bundleID = targetApp.bundleIdentifier else {
+            log.warn("Cannot capture: no valid frontmost app")
+            return false
+        }
+
+        let pid = targetApp.processIdentifier
+        guard let window = try? Window(pid: pid) else {
+            log.warn("Cannot capture: no window found for \(targetApp.localizedName ?? "unknown")")
+            return false
+        }
+
+        let frame = window.frame
+        let appName = targetApp.localizedName ?? bundleID
+
+        let screen = screenContaining(frame: frame) ?? NSScreen.main ?? NSScreen.screens[0]
+        let screenFrame = screen.cgSafeScreenFrame
+
+        let config = DefaultWindowSizeConfig(
+            bundleIdentifier: bundleID,
+            appName: appName,
+            isEnabled: true,
+            width: frame.width,
+            height: frame.height,
+            x: frame.origin.x,
+            y: frame.origin.y,
+            positionMode: .absolute,
+            keybind: [],
+            shortcutFocusBehavior: .bringToFront,
+            capturedScreenWidth: screenFrame.width,
+            capturedScreenHeight: screenFrame.height,
+            capturedScreenOriginX: screenFrame.origin.x,
+            capturedScreenOriginY: screenFrame.origin.y
+        )
+
+        var configs = Defaults[.defaultWindowSizeConfigs]
+
+        if let existingIndex = configs.firstIndex(where: { $0.bundleIdentifier == bundleID }) {
+            configs[existingIndex] = config
+        } else {
+            guard configs.count < 25 else {
+                log.warn("Cannot add more apps: limit of 25 reached")
+                return false
+            }
+            configs.append(config)
+        }
+
+        Defaults[.defaultWindowSizeConfigs] = configs
+        log.info("Captured default window size for \(appName): \(frame)")
+        return true
+    }
+
+    func frontmostAppHasConfig() -> (hasConfig: Bool, appName: String?) {
+        let targetApp = resolveTargetApp()
+        guard let targetApp, let bundleID = targetApp.bundleIdentifier else {
+            return (false, nil)
+        }
+        let hasConfig = Defaults[.defaultWindowSizeConfigs].contains(where: { $0.bundleIdentifier == bundleID })
+        return (hasConfig, targetApp.localizedName)
+    }
+
+    /// Returns the frontmost app, skipping Loop itself if its settings window is in front.
+    private func resolveTargetApp() -> NSRunningApplication? {
+        let frontApp = NSWorkspace.shared.frontmostApplication
+        if let frontApp, frontApp.bundleIdentifier != Bundle.main.bundleIdentifier {
+            return frontApp
+        }
+        let loopPID = ProcessInfo.processInfo.processIdentifier
+        if let windowList = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] {
+            for windowInfo in windowList {
+                guard let ownerPID = windowInfo[kCGWindowOwnerPID as String] as? pid_t,
+                      ownerPID != loopPID,
+                      let layer = windowInfo[kCGWindowLayer as String] as? Int,
+                      layer == 0 else {
+                    continue
+                }
+                return NSWorkspace.shared.runningApplications.first { $0.processIdentifier == ownerPID }
+            }
+        }
+        return nil
+    }
+}

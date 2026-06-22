@@ -23,6 +23,7 @@ enum SettingsTab: @MainActor LuminareTabItem, CaseIterable {
 
     case advanced
     case excludedApps
+    case appDefaults
     case about
 
     var icon: some View {
@@ -47,6 +48,8 @@ enum SettingsTab: @MainActor LuminareTabItem, CaseIterable {
             Color(#colorLiteral(red: 0.4823529412, green: 0.4745098039, blue: 0.6588235294, alpha: 1))
         case .excludedApps:
             Color(#colorLiteral(red: 0.5882352941, green: 0.3137254902, blue: 0.3019607843, alpha: 1))
+        case .appDefaults:
+            Color(#colorLiteral(red: 0.2745098039, green: 0.5058823529, blue: 0.6745098039, alpha: 1))
         case .about:
             Color(#colorLiteral(red: 0.4509803922, green: 0.4509803922, blue: 0.4509803922, alpha: 1))
         }
@@ -62,6 +65,7 @@ enum SettingsTab: @MainActor LuminareTabItem, CaseIterable {
         case .keybinds: .init(localized: "Settings tab: Keybindings", defaultValue: "Keybinds")
         case .advanced: .init(localized: "Settings tab: Advanced", defaultValue: "Advanced")
         case .excludedApps: .init(localized: "Settings tab: Excluded Apps", defaultValue: "Excluded Apps")
+        case .appDefaults: .init(localized: "Settings tab: App Defaults", defaultValue: "App Defaults")
         case .about: .init(localized: "Settings tab: About", defaultValue: "About")
         }
     }
@@ -76,6 +80,7 @@ enum SettingsTab: @MainActor LuminareTabItem, CaseIterable {
         case .keybinds: Image(systemName: "keyboard.fill")
         case .advanced: Image(systemName: "wrench.adjustable.fill")
         case .excludedApps: Image(systemName: "xmark.octagon.fill")
+        case .appDefaults: Image(systemName: "app.badge.checkmark")
         case .about: Image(systemName: "info.circle.fill")
         }
     }
@@ -97,12 +102,13 @@ enum SettingsTab: @MainActor LuminareTabItem, CaseIterable {
         case .keybinds: KeybindsConfigurationView()
         case .advanced: AdvancedConfigurationView()
         case .excludedApps: ExcludedAppsConfigurationView()
+        case .appDefaults: AppDefaultsConfigurationView()
         case .about: AboutConfigurationView()
         }
     }
 
     static let themingTabs: [Self] = [.icon, .accentColor, .radialMenu, .preview]
-    static let settingsTabs: [Self] = [.behavior, .keybinds]
+    static let settingsTabs: [Self] = [.behavior, .keybinds, .appDefaults]
     static let loopTabs: [Self] = [.advanced, .excludedApps, .about]
 }
 
