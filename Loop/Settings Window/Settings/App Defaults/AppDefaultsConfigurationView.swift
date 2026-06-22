@@ -15,11 +15,13 @@ private class EditingConfigHolder: ObservableObject {
 
 struct AppDefaultsConfigurationView: View {
     @Environment(\.luminareAnimation) private var luminareAnimation
+    @Environment(\.luminareTintColor) private var tintColor
 
     @Default(.defaultWindowSizeEnabled) private var isEnabled
     @Default(.defaultWindowSizeConfigs) private var configs
     @Default(.defaultWindowSizeShowMenuBarCapture) private var showMenuBarCapture
     @Default(.defaultWindowSizeGlobalShortcut) private var globalShortcut
+    @Default(.defaultWindowSizeGlobalShortcutEnabled) private var globalShortcutEnabled
     @State private var selectedApps = Set<DefaultWindowSizeConfig>()
     @StateObject private var editingHolder = EditingConfigHolder()
     @State private var isDetailPresented = false
@@ -120,12 +122,32 @@ struct AppDefaultsConfigurationView: View {
 
     private var optionsSection: some View {
         LuminareSection(String(localized: "Options", comment: "Section header shown in settings")) {
-            HStack {
+            LuminareToggle(isOn: $globalShortcutEnabled.animation(luminareAnimation)) {
                 Text("Apply defaults to frontmost app")
-                Spacer()
-                DefaultSizeKeycorder(keybind: $globalShortcut)
+                    .fixedSize()
             }
-            .padding(.horizontal, 8)
+
+            if globalShortcutEnabled {
+                // Indented, accent-tinted "shelf" so the revealed shortcut reads as a child
+                // of the toggle above it.
+                HStack(spacing: 4) {
+                    Text("Shortcut")
+                    DefaultSizeKeycorder(keybind: $globalShortcut, fillsWidth: true)
+                        .frame(maxWidth: .infinity)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(tintColor.opacity(0.12))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 8)
+                                .strokeBorder(tintColor.opacity(0.25), lineWidth: 1)
+                        }
+                }
+                .padding(.leading, 16)
+                .padding([.trailing, .vertical], 6)
+            }
 
             LuminareToggle("Show \"Capture Window\" in menu bar", isOn: $showMenuBarCapture)
         }
@@ -222,6 +244,9 @@ struct AppDefaultsListRow: View {
     @Binding var config: DefaultWindowSizeConfig
     let onEdit: (DefaultWindowSizeConfig) -> Void
 
+    @Environment(\.luminareItemBeingHovered) private var isHovering
+    @Environment(\.luminareAnimationFast) private var animationFast
+
     @State private var appIcon: NSImage?
 
     var body: some View {
@@ -245,15 +270,22 @@ struct AppDefaultsListRow: View {
 
             Spacer()
 
+            // Progressive disclosure: the edit trigger fades in only while the row is
+            // hovered, keeping the row clean at rest. Row clicks stay reserved for
+            // LuminareList selection (used by the Remove command).
             Button {
                 onEdit(config)
             } label: {
-                Image(systemName: "chevron.right")
+                Image(systemName: "slider.horizontal.3")
+                    .font(.title3)
                     .foregroundStyle(.secondary)
-                    .padding(4)
+                    .frame(width: 28, height: 28)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .padding(.trailing, 6)
+            .opacity(isHovering ? 1 : 0)
+            .animation(animationFast, value: isHovering)
         }
         .opacity(config.isEnabled ? 1 : 0.5)
         .padding(.horizontal, 12)

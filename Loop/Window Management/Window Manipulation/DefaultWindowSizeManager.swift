@@ -107,9 +107,9 @@ final class DefaultWindowSizeManager {
                     return .ignore
                 }
 
-                // Check global shortcut
+                // Check global shortcut (only when its toggle is enabled)
                 let globalShortcut = Defaults[.defaultWindowSizeGlobalShortcut]
-                if !globalShortcut.isEmpty, allKeys == globalShortcut {
+                if Defaults[.defaultWindowSizeGlobalShortcutEnabled], !globalShortcut.isEmpty, allKeys == globalShortcut {
                     Task { @MainActor in
                         self.handleGlobalShortcutTriggered()
                     }

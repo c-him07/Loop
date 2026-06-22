@@ -65,6 +65,7 @@ extension Defaults.Keys {
         static let defaultWindowSizeConfigs = Key<[DefaultWindowSizeConfig]>("defaultWindowSizeConfigs", default: [], iCloud: true)
         static let defaultWindowSizeShowMenuBarCapture = Key<Bool>("defaultWindowSizeShowMenuBarCapture", default: false, iCloud: true)
         static let defaultWindowSizeGlobalShortcut = Key<Set<CGKeyCode>>("defaultWindowSizeGlobalShortcut", default: [], iCloud: true)
+        static let defaultWindowSizeGlobalShortcutEnabled = Key<Bool>("defaultWindowSizeGlobalShortcutEnabled", default: false, iCloud: true)
 
     // Keybinds
     static let triggerKey = Key<Set<CGKeyCode>>("trigger", default: [.kVK_Function], iCloud: true)

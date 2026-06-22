@@ -27,65 +27,43 @@ struct DefaultSizeKeycorder: View {
     /// The bundle ID of the app this keycorder is recording for (to exclude from conflict checks)
     let currentBundleID: String?
 
-    init(keybind: Binding<Set<CGKeyCode>>, currentBundleID: String? = nil) {
+    /// When true, the keycorder fills its container: the recorded keys / "Record Shortcut"
+    /// label are centered (so they line up over the control below), and the clear button is
+    /// pinned to the trailing edge — excluded from that centering.
+    let fillsWidth: Bool
+
+    init(keybind: Binding<Set<CGKeyCode>>, currentBundleID: String? = nil, fillsWidth: Bool = false) {
         self._validCurrentKeybind = keybind
         self._selectionKeybind = State(initialValue: keybind.wrappedValue)
         self.currentBundleID = currentBundleID
+        self.fillsWidth = fillsWidth
     }
 
     var body: some View {
-        HStack(spacing: 4) {
-            Button {
-                guard !isActive else { return }
-                startObservingKeys()
-            } label: {
-                if selectionKeybind.isEmpty {
-                    Text(isActive ? "\(Image(systemName: "ellipsis"))" : "Record Shortcut")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .font(.callout)
-                } else {
-                    HStack(spacing: 4) {
-                        let sortedKeys = selectionKeybind.sorted { (a: CGKeyCode, b: CGKeyCode) in
-                            if a.isModifier, !b.isModifier { return true }
-                            if !a.isModifier, b.isModifier { return false }
-                            return a < b
-                        }
-
-                        ForEach(sortedKeys, id: \.self) { key in
-                            if let systemImage = key.modifierSystemImage {
-                                Text("\(Image(systemName: systemImage))")
-                            } else if let humanReadable = key.humanReadable {
-                                Text(humanReadable)
-                            }
-                        }
-                        .frame(width: 27, height: 27)
-                        .font(.callout)
-                        .luminareSurface(isHovering: isHovering)
+        Group {
+            if fillsWidth {
+                ZStack(alignment: .trailing) {
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        recordButton
+                        Spacer(minLength: 0)
                     }
-                    .contentShape(.rect)
-                }
-            }
-            .modifier(ShakeEffect(shakes: shouldShake ? 2 : 0))
-            .animation(Animation.default, value: shouldShake)
-            .popover(isPresented: $shouldError, arrowEdge: .bottom) {
-                Text(errorMessage)
-                    .multilineTextAlignment(.center)
-                    .padding(8)
-            }
-            .onHover { hovering in
-                isHovering = hovering
-            }
-            .buttonStyle(.plain)
 
-            if !validCurrentKeybind.isEmpty {
-                Button {
-                    validCurrentKeybind = []
-                    selectionKeybind = []
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
+                    if !validCurrentKeybind.isEmpty {
+                        clearButton
+                            // Small inset so the clear button isn't crammed against the
+                            // trailing edge (doesn't affect the centered keys).
+                            .padding(.trailing, 6)
+                    }
                 }
-                .buttonStyle(.plain)
+            } else {
+                HStack(spacing: 8) {
+                    recordButton
+
+                    if !validCurrentKeybind.isEmpty {
+                        clearButton
+                    }
+                }
             }
         }
         .luminareCornerRadius(8)
@@ -94,6 +72,64 @@ struct DefaultSizeKeycorder: View {
                 selectionKeybind = validCurrentKeybind
             }
         }
+    }
+
+    @ViewBuilder
+    private var recordButton: some View {
+        Button {
+            guard !isActive else { return }
+            startObservingKeys()
+        } label: {
+            if selectionKeybind.isEmpty {
+                Text(isActive ? "\(Image(systemName: "ellipsis"))" : "Record Shortcut")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .font(.callout)
+            } else {
+                HStack(spacing: 4) {
+                    let sortedKeys = selectionKeybind.sorted { (a: CGKeyCode, b: CGKeyCode) in
+                        if a.isModifier, !b.isModifier { return true }
+                        if !a.isModifier, b.isModifier { return false }
+                        return a < b
+                    }
+
+                    ForEach(sortedKeys, id: \.self) { key in
+                        if let systemImage = key.modifierSystemImage {
+                            Text("\(Image(systemName: systemImage))")
+                        } else if let humanReadable = key.humanReadable {
+                            // Always display letters capitalized (symbols/F-keys are unaffected).
+                            Text(humanReadable.uppercased())
+                        }
+                    }
+                    .frame(width: 27, height: 27)
+                    .font(.callout)
+                    .luminareSurface(isHovering: isHovering)
+                }
+                .contentShape(.rect)
+            }
+        }
+        .modifier(ShakeEffect(shakes: shouldShake ? 2 : 0))
+        .animation(Animation.default, value: shouldShake)
+        .popover(isPresented: $shouldError, arrowEdge: .bottom) {
+            Text(errorMessage)
+                .multilineTextAlignment(.center)
+                .padding(8)
+        }
+        .onHover { hovering in
+            isHovering = hovering
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var clearButton: some View {
+        Button {
+            validCurrentKeybind = []
+            selectionKeybind = []
+        } label: {
+            Image(systemName: "xmark.circle.fill")
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
     }
 
     func startObservingKeys() {
